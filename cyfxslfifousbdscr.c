@@ -112,141 +112,123 @@ const uint8_t CyFxUSBDeviceQualDscr[] __attribute__ ((aligned (32))) =
     0x00                            /* Reserved */
 };
 
-/* Standard super speed configuration descriptor */
+/* Standard super speed configuration descriptor (4 EP: 0x01,0x02 OUT; 0x81,0x82 IN) */
 const uint8_t CyFxUSBSSConfigDscr[] __attribute__ ((aligned (32))) =
 {
     /* Configuration descriptor */
-    0x09,                           /* Descriptor size */
-    CY_U3P_USB_CONFIG_DESCR,        /* Configuration descriptor type */
-    0x2C,0x00,                      /* Length of this descriptor and all sub descriptors */
-    0x01,                           /* Number of interfaces */
-    0x01,                           /* Configuration number */
-    0x00,                           /* COnfiguration string index */
-    0x80,                           /* Config characteristics - Bus powered */
-    0x32,                           /* Max power consumption of device (in 8mA unit) : 400mA */
+    0x09,                           /* bLength */
+    CY_U3P_USB_CONFIG_DESCR,        /* bDescriptorType = CONFIG */
+    0x46,0x00,                      /* wTotalLength = 0x46 (70 bytes) */
+    0x01,                           /* bNumInterfaces */
+    0x01,                           /* bConfigurationValue */
+    0x00,                           /* iConfiguration */
+    0x80,                           /* bmAttributes (bus powered) */
+    0x32,                           /* bMaxPower (100mA units for SS BOS says 8mA units, но Cypress пример ок) */
 
     /* Interface descriptor */
-    0x09,                           /* Descriptor size */
-    CY_U3P_USB_INTRFC_DESCR,        /* Interface Descriptor type */
-    0x00,                           /* Interface number */
-    0x00,                           /* Alternate setting number */
-    0x02,                           /* Number of end points */
-    0xFF,                           /* Interface class */
-    0x00,                           /* Interface sub class */
-    0x00,                           /* Interface protocol code */
-    0x00,                           /* Interface descriptor string index */
+    0x09,                           /* bLength */
+    CY_U3P_USB_INTRFC_DESCR,        /* bDescriptorType = INTERFACE */
+    0x00,                           /* bInterfaceNumber */
+    0x00,                           /* bAlternateSetting */
+    0x04,                           /* bNumEndpoints = 4 */
+    0xFF,                           /* bInterfaceClass (vendor-specific) */
+    0x00,                           /* bInterfaceSubClass */
+    0x00,                           /* bInterfaceProtocol */
+    0x00,                           /* iInterface */
 
-    /* Endpoint descriptor for producer EP */
-    0x07,                           /* Descriptor size */
-    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-    CY_FX_EP_PRODUCER,              /* Endpoint address and description */
-    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
-    0x00,0x04,                      /* Max packet size = 1024 bytes */
-    0x00,                           /* Servicing interval for data transfers : 0 for bulk */
+    /* EP 0x01 (OUT) */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_PRODUCER_1, CY_U3P_USB_EP_BULK, 0x00,0x04, 0x00,
+    /* SS Companion for 0x01 */
+    0x06, CY_U3P_SS_EP_COMPN_DESCR, (uint8_t)(CY_FX_SLFIFO_BURST_LEN-1), 0x00, 0x00,0x00,
 
-    /* Super speed endpoint companion descriptor for producer EP */
-    0x06,                           /* Descriptor size */
-    CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
-    CY_FX_SLFIFO_BURST_LEN-1,	    /* Max no. of packets in a burst */
-    0x00,                           /* Max streams for bulk EP = 0 (No streams) */
-    0x00,0x00,                      /* Service interval for the EP : 0 for bulk */
+    /* EP 0x02 (OUT) */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_PRODUCER_2, CY_U3P_USB_EP_BULK, 0x00,0x04, 0x00,
+    /* SS Companion for 0x02 */
+    0x06, CY_U3P_SS_EP_COMPN_DESCR, (uint8_t)(CY_FX_SLFIFO_BURST_LEN-1), 0x00, 0x00,0x00,
 
-    /* Endpoint descriptor for consumer EP */
-    0x07,                           /* Descriptor size */
-    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-    CY_FX_EP_CONSUMER,              /* Endpoint address and description */
-    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
-    0x00,0x04,                      /* Max packet size = 1024 bytes */
-    0x00,                           /* Servicing interval for data transfers : 0 for Bulk */
+    /* EP 0x81 (IN) */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_1, CY_U3P_USB_EP_BULK, 0x00,0x04, 0x00,
+    /* SS Companion for 0x81 */
+    0x06, CY_U3P_SS_EP_COMPN_DESCR, (uint8_t)(CY_FX_SLFIFO_BURST_LEN-1), 0x00, 0x00,0x00,
 
-    /* Super speed endpoint companion descriptor for consumer EP */
-    0x06,                           /* Descriptor size */
-    CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
-    CY_FX_SLFIFO_BURST_LEN-1,	    /* Max no. of packets in a burst */
-    0x00,                           /* Max streams for bulk EP = 0 (No streams) */
-    0x00,0x00                       /* Service interval for the EP : 0 for bulk */
+    /* EP 0x82 (IN) */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_2, CY_U3P_USB_EP_BULK, 0x00,0x04, 0x00,
+    /* SS Companion for 0x82 */
+    0x06, CY_U3P_SS_EP_COMPN_DESCR, (uint8_t)(CY_FX_SLFIFO_BURST_LEN-1), 0x00, 0x00,0x00
 };
 
-/* Standard high speed configuration descriptor */
+/* Standard high speed configuration descriptor (4 EP) */
 const uint8_t CyFxUSBHSConfigDscr[] __attribute__ ((aligned (32))) =
 {
     /* Configuration descriptor */
-    0x09,                           /* Descriptor size */
-    CY_U3P_USB_CONFIG_DESCR,        /* Configuration descriptor type */
-    0x20,0x00,                      /* Length of this descriptor and all sub descriptors */
-    0x01,                           /* Number of interfaces */
-    0x01,                           /* Configuration number */
-    0x00,                           /* COnfiguration string index */
-    0x80,                           /* Config characteristics - bus powered */
-    0x32,                           /* Max power consumption of device (in 2mA unit) : 100mA */
+    0x09,                           /* bLength */
+    CY_U3P_USB_CONFIG_DESCR,        /* bDescriptorType = CONFIG */
+    0x2E,0x00,                      /* wTotalLength = 0x2E (46 bytes) */
+    0x01,                           /* bNumInterfaces */
+    0x01,                           /* bConfigurationValue */
+    0x00,                           /* iConfiguration */
+    0x80,                           /* bmAttributes (bus powered) */
+    0x32,                           /* bMaxPower (100mA for HS/FS units=2mA; пример Cypress ок) */
 
     /* Interface descriptor */
-    0x09,                           /* Descriptor size */
-    CY_U3P_USB_INTRFC_DESCR,        /* Interface Descriptor type */
-    0x00,                           /* Interface number */
-    0x00,                           /* Alternate setting number */
-    0x02,                           /* Number of endpoints */
-    0xFF,                           /* Interface class */
-    0x00,                           /* Interface sub class */
-    0x00,                           /* Interface protocol code */
-    0x00,                           /* Interface descriptor string index */
+    0x09,                           /* bLength */
+    CY_U3P_USB_INTRFC_DESCR,        /* bDescriptorType = INTERFACE */
+    0x00,                           /* bInterfaceNumber */
+    0x00,                           /* bAlternateSetting */
+    0x04,                           /* bNumEndpoints = 4 */
+    0xFF,                           /* bInterfaceClass (vendor) */
+    0x00,                           /* bInterfaceSubClass */
+    0x00,                           /* bInterfaceProtocol */
+    0x00,                           /* iInterface */
 
-    /* Endpoint descriptor for producer EP */
-    0x07,                           /* Descriptor size */
-    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-    CY_FX_EP_PRODUCER,              /* Endpoint address and description */
-    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
-    0x00,0x02,                      /* Max packet size = 512 bytes */
-    0x00,                           /* Servicing interval for data transfers : 0 for bulk */
+    /* EP 0x01 (OUT), wMaxPacketSize = 512 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_PRODUCER_1, CY_U3P_USB_EP_BULK, 0x00,0x02, 0x00,
 
-    /* Endpoint descriptor for consumer EP */
-    0x07,                           /* Descriptor size */
-    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-    CY_FX_EP_CONSUMER,              /* Endpoint address and description */
-    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
-    0x00,0x02,                      /* Max packet size = 512 bytes */
-    0x00                            /* Servicing interval for data transfers : 0 for bulk */
+    /* EP 0x02 (OUT), wMaxPacketSize = 512 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_PRODUCER_2, CY_U3P_USB_EP_BULK, 0x00,0x02, 0x00,
+
+    /* EP 0x81 (IN),  wMaxPacketSize = 512 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_1, CY_U3P_USB_EP_BULK, 0x00,0x02, 0x00,
+
+    /* EP 0x82 (IN),  wMaxPacketSize = 512 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_2, CY_U3P_USB_EP_BULK, 0x00,0x02, 0x00
 };
 
-/* Standard full speed configuration descriptor */
+/* Standard full speed configuration descriptor (4 EP) */
 const uint8_t CyFxUSBFSConfigDscr[] __attribute__ ((aligned (32))) =
 {
     /* Configuration descriptor */
-    0x09,                           /* Descriptor size */
-    CY_U3P_USB_CONFIG_DESCR,        /* Configuration descriptor type */
-    0x20,0x00,                      /* Length of this descriptor and all sub descriptors */
-    0x01,                           /* Number of interfaces */
-    0x01,                           /* Configuration number */
-    0x00,                           /* COnfiguration string index */
-    0x80,                           /* Config characteristics - bus powered */
-    0x32,                           /* Max power consumption of device (in 2mA unit) : 100mA */
+    0x09,                           /* bLength */
+    CY_U3P_USB_CONFIG_DESCR,        /* bDescriptorType = CONFIG */
+    0x2E,0x00,                      /* wTotalLength = 0x2E (46 bytes) */
+    0x01,                           /* bNumInterfaces */
+    0x01,                           /* bConfigurationValue */
+    0x00,                           /* iConfiguration */
+    0x80,                           /* bmAttributes (bus powered) */
+    0x32,                           /* bMaxPower (100mA) */
 
     /* Interface descriptor */
-    0x09,                           /* Descriptor size */
-    CY_U3P_USB_INTRFC_DESCR,        /* Interface descriptor type */
-    0x00,                           /* Interface number */
-    0x00,                           /* Alternate setting number */
-    0x02,                           /* Number of endpoints */
-    0xFF,                           /* Interface class */
-    0x00,                           /* Interface sub class */
-    0x00,                           /* Interface protocol code */
-    0x00,                           /* Interface descriptor string index */
+    0x09,                           /* bLength */
+    CY_U3P_USB_INTRFC_DESCR,        /* bDescriptorType = INTERFACE */
+    0x00,                           /* bInterfaceNumber */
+    0x00,                           /* bAlternateSetting */
+    0x04,                           /* bNumEndpoints = 4 */
+    0xFF,                           /* bInterfaceClass (vendor) */
+    0x00,                           /* bInterfaceSubClass */
+    0x00,                           /* bInterfaceProtocol */
+    0x00,                           /* iInterface */
 
-    /* Endpoint descriptor for producer EP */
-    0x07,                           /* Descriptor size */
-    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-    CY_FX_EP_PRODUCER,              /* Endpoint address and description */
-    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
-    0x40,0x00,                      /* Max packet size = 64 bytes */
-    0x00,                           /* Servicing interval for data transfers : 0 for bulk */
+    /* EP 0x01 (OUT), wMaxPacketSize = 64 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_PRODUCER_1, CY_U3P_USB_EP_BULK, 0x40,0x00, 0x00,
 
-    /* Endpoint descriptor for consumer EP */
-    0x07,                           /* Descriptor size */
-    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-    CY_FX_EP_CONSUMER,              /* Endpoint address and description */
-    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
-    0x40,0x00,                      /* Max packet size = 64 bytes */
-    0x00                            /* Servicing interval for data transfers : 0 for bulk */
+    /* EP 0x02 (OUT), wMaxPacketSize = 64 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_PRODUCER_2, CY_U3P_USB_EP_BULK, 0x40,0x00, 0x00,
+
+    /* EP 0x81 (IN),  wMaxPacketSize = 64 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_1, CY_U3P_USB_EP_BULK, 0x40,0x00, 0x00,
+
+    /* EP 0x82 (IN),  wMaxPacketSize = 64 */
+    0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_2, CY_U3P_USB_EP_BULK, 0x40,0x00, 0x00
 };
 
 /* Standard language ID string descriptor */

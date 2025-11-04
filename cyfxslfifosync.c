@@ -71,8 +71,12 @@
 #include "cyfxgpif_syncsf.h"
 
 CyU3PThread slFifoAppThread;	        /* Slave FIFO application thread structure */
-CyU3PDmaChannel glChHandleSlFifoUtoP;   /* DMA Channel handle for U2P transfer. */
-CyU3PDmaChannel glChHandleSlFifoPtoU;   /* DMA Channel handle for P2U transfer. */
+/* DMA Channel handles */
+CyU3PDmaChannel glChUtoP1;   /* USB OUT  0x01 -> PIB SOCKET_2 */
+CyU3PDmaChannel glChUtoP2;   /* USB OUT  0x02 -> PIB SOCKET_3 */
+CyU3PDmaChannel glChPtoU1;   /* PIB 0 -> USB IN  0x81 */
+CyU3PDmaChannel glChPtoU2;   /* PIB 1 -> USB IN  0x82 */
+
 
 uint32_t glDMARxCount = 0;               /* Counter to track the number of buffers received from USB. */
 uint32_t glDMATxCount = 0;               /* Counter to track the number of buffers sent to USB. */
@@ -201,9 +205,7 @@ CyFxSlFifoPtoUDmaCallback (
 /* This function starts the slave FIFO loop application. This is called
  * when a SET_CONF event is received from the USB host. The endpoints
  * are configured and the DMA pipe is setup in this function. */
-void
-CyFxSlFifoApplnStart (
-        void)
+void CyFxSlFifoApplnStart (void)
 {
     uint16_t size = 0;
     CyU3PEpConfig_t epCfg;
@@ -211,153 +213,130 @@ CyFxSlFifoApplnStart (
     CyU3PReturnStatus_t apiRetStatus = CY_U3P_SUCCESS;
     CyU3PUSBSpeed_t usbSpeed = CyU3PUsbGetSpeed();
     uint8_t burstlen = 0;
-    /* First identify the usb speed. Once that is identified,
-     * create a DMA channel and start the transfer on this. */
 
-    /* Based on the Bus Speed configure the endpoint packet size */
     switch (usbSpeed)
     {
-        case CY_U3P_FULL_SPEED:
-            size = 64;
-            break;
-
-        case CY_U3P_HIGH_SPEED:
-            size = 512;
-            burstlen = 1;
-            break;
-
-        case  CY_U3P_SUPER_SPEED:
-            size = 1024;
-            burstlen = CY_FX_SLFIFO_BURST_LEN;
-            break;
-
-        default:
-            CyU3PDebugPrint (4, "Error! Invalid USB speed.\n");
-            CyFxAppErrorHandler (CY_U3P_ERROR_FAILURE);
-            break;
+    case CY_U3P_FULL_SPEED:  size = 64;   break;
+    case CY_U3P_HIGH_SPEED:  size = 512;  burstlen = 1; break;
+    case CY_U3P_SUPER_SPEED: size = 1024; burstlen = CY_FX_SLFIFO_BURST_LEN; break;
+    default:
+        CyU3PDebugPrint(4, "Invalid USB speed\n");
+        CyFxAppErrorHandler(CY_U3P_ERROR_FAILURE);
+        break;
     }
 
+    /* === EP CONFIG: 0x01, 0x02 (OUT); 0x81, 0x82 (IN) === */
     CyU3PMemSet ((uint8_t *)&epCfg, 0, sizeof (epCfg));
-    epCfg.enable = CyTrue;
-    epCfg.epType = CY_U3P_USB_EP_BULK;
+    epCfg.enable   = CyTrue;
+    epCfg.epType   = CY_U3P_USB_EP_BULK;
     epCfg.burstLen = burstlen;
-    epCfg.streams = 0;
+    epCfg.streams  = 0;
     epCfg.pcktSize = size;
 
-    /* Producer endpoint configuration */
-    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_PRODUCER, &epCfg);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PSetEpConfig failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler (apiRetStatus);
-    }
+    /* OUT #1: 0x01 */
+    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_PRODUCER_1, &epCfg);
+    if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x01 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Consumer endpoint configuration */
-    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_CONSUMER, &epCfg);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PSetEpConfig failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler (apiRetStatus);
-    }
+    /* OUT #2: 0x02 */
+    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_PRODUCER_2, &epCfg);
+    if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x02 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Create a DMA MANUAL channel for U2P transfer.
-     * DMA size is set based on the USB speed. */
-    dmaCfg.size  = CY_FX_SLFIFO_DMA_BUF_SIZE * size;
-    dmaCfg.count = CY_FX_SLFIFO_DMA_BUF_COUNT;
-    dmaCfg.prodSckId = CY_FX_PRODUCER_USB_SOCKET;
-    dmaCfg.consSckId = CY_FX_CONSUMER_PPORT_SOCKET;
-    dmaCfg.dmaMode = CY_U3P_DMA_MODE_BYTE;
-    /* Enabling the callback for produce event. */
-    dmaCfg.notification = CY_U3P_DMA_CB_PROD_EVENT;
-    dmaCfg.cb = CyFxSlFifoUtoPDmaCallback;
-    dmaCfg.prodHeader = 0;
-    dmaCfg.prodFooter = 0;
-    dmaCfg.consHeader = 0;
+    /* IN endpoints: тот же epCfg */
+    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_CONSUMER_1, &epCfg); /* 0x81 */
+    if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x81 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
+
+    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_CONSUMER_2, &epCfg); /* 0x82 */
+    if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x82 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
+
+    /* Flush all four EPs */
+    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER_1);
+    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER_2);
+    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_1);
+    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_2);
+
+    /* === DMA CONFIG (MANUAL): size=count*pcktSize === */
+    CyU3PMemSet((uint8_t*)&dmaCfg, 0, sizeof(dmaCfg));
+    dmaCfg.size           = CY_FX_SLFIFO_DMA_BUF_SIZE * size;
+    dmaCfg.count          = CY_FX_SLFIFO_DMA_BUF_COUNT;
+    dmaCfg.dmaMode        = CY_U3P_DMA_MODE_BYTE;
+    dmaCfg.notification   = CY_U3P_DMA_CB_PROD_EVENT;   /* оставляем твои коллбеки */
+    dmaCfg.prodHeader     = 0;
+    dmaCfg.prodFooter     = 0;
+    dmaCfg.consHeader     = 0;
     dmaCfg.prodAvailCount = 0;
 
-    apiRetStatus = CyU3PDmaChannelCreate (&glChHandleSlFifoUtoP,
-            CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PDmaChannelCreate failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler(apiRetStatus);
-    }
+    /* U->P #1 : USB OUT 0x01 -> PIB SOCKET_2 */
+    dmaCfg.prodSckId = CY_FX_PRODUCER_USB_SOCKET_1; /* UIB PROD 1 */
+    dmaCfg.consSckId = CY_FX_PIB_CONSUMER_SOCKET_2; /* PIB 2      */
+    dmaCfg.cb        = CyFxSlFifoUtoPDmaCallback;
+    apiRetStatus = CyU3PDmaChannelCreate(&glChUtoP1, CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
+    if (apiRetStatus) { CyU3PDebugPrint(4, "DMA U2P1 create fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Create a DMA MANUAL channel for P2U transfer. */
-    dmaCfg.prodSckId = CY_FX_PRODUCER_PPORT_SOCKET;
-    dmaCfg.consSckId = CY_FX_CONSUMER_USB_SOCKET;
-    dmaCfg.cb = CyFxSlFifoPtoUDmaCallback;
-    apiRetStatus = CyU3PDmaChannelCreate (&glChHandleSlFifoPtoU,
-            CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PDmaChannelCreate failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler(apiRetStatus);
-    }
+    /* U->P #2 : USB OUT 0x02 -> PIB SOCKET_3 */
+    dmaCfg.prodSckId = CY_FX_PRODUCER_USB_SOCKET_2; /* UIB PROD 2 */
+    dmaCfg.consSckId = CY_FX_PIB_CONSUMER_SOCKET_3; /* PIB 3      */
+    dmaCfg.cb        = CyFxSlFifoUtoPDmaCallback;
+    apiRetStatus = CyU3PDmaChannelCreate(&glChUtoP2, CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
+    if (apiRetStatus) { CyU3PDebugPrint(4, "DMA U2P2 create fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Flush the Endpoint memory */
-    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER);
-    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER);
+    /* P->U #1 : PIB SOCKET_0 -> USB IN 0x81 */
+    dmaCfg.prodSckId = CY_FX_PIB_PRODUCER_SOCKET_0; /* PIB 0      */
+    dmaCfg.consSckId = CY_FX_CONSUMER_USB_SOCKET_1; /* UIB CONS 1 */
+    dmaCfg.cb        = CyFxSlFifoPtoUDmaCallback;
+    apiRetStatus = CyU3PDmaChannelCreate(&glChPtoU1, CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
+    if (apiRetStatus) { CyU3PDebugPrint(4, "DMA P2U1 create fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Set DMA channel transfer size. */
-    apiRetStatus = CyU3PDmaChannelSetXfer (&glChHandleSlFifoUtoP, CY_FX_SLFIFO_DMA_TX_SIZE);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PDmaChannelSetXfer Failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler(apiRetStatus);
-    }
-    apiRetStatus = CyU3PDmaChannelSetXfer (&glChHandleSlFifoPtoU, CY_FX_SLFIFO_DMA_RX_SIZE);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PDmaChannelSetXfer Failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler(apiRetStatus);
-    }
+    /* P->U #2 : PIB SOCKET_1 -> USB IN 0x82 */
+    dmaCfg.prodSckId = CY_FX_PIB_PRODUCER_SOCKET_1; /* PIB 1      */
+    dmaCfg.consSckId = CY_FX_CONSUMER_USB_SOCKET_2; /* UIB CONS 2 */
+    dmaCfg.cb        = CyFxSlFifoPtoUDmaCallback;
+    apiRetStatus = CyU3PDmaChannelCreate(&glChPtoU2, CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
+    if (apiRetStatus) { CyU3PDebugPrint(4, "DMA P2U2 create fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Update the status flag. */
+    /* Start transfers (infinite) */
+    apiRetStatus = CyU3PDmaChannelSetXfer(&glChUtoP1, CY_FX_SLFIFO_DMA_TX_SIZE);
+    if (apiRetStatus) { CyFxAppErrorHandler(apiRetStatus); }
+    apiRetStatus = CyU3PDmaChannelSetXfer(&glChUtoP2, CY_FX_SLFIFO_DMA_TX_SIZE);
+    if (apiRetStatus) { CyFxAppErrorHandler(apiRetStatus); }
+    apiRetStatus = CyU3PDmaChannelSetXfer(&glChPtoU1, CY_FX_SLFIFO_DMA_RX_SIZE);
+    if (apiRetStatus) { CyFxAppErrorHandler(apiRetStatus); }
+    apiRetStatus = CyU3PDmaChannelSetXfer(&glChPtoU2, CY_FX_SLFIFO_DMA_RX_SIZE);
+    if (apiRetStatus) { CyFxAppErrorHandler(apiRetStatus); }
+
     glIsApplnActive = CyTrue;
-	CyU3PGpioSetValue (59, CyFalse);
+    CyU3PGpioSetValue (59, CyFalse);
 }
 
 /* This function stops the slave FIFO loop application. This shall be called
  * whenever a RESET or DISCONNECT event is received from the USB host. The
  * endpoints are disabled and the DMA pipe is destroyed by this function. */
-void
-CyFxSlFifoApplnStop (
-        void)
+void CyFxSlFifoApplnStop (void)
 {
-    CyU3PEpConfig_t epCfg;
-    CyU3PReturnStatus_t apiRetStatus = CY_U3P_SUCCESS;
+    CyU3PEpConfig_t epCfg; CyU3PReturnStatus_t r;
 
-    /* Update the flag. */
     glIsApplnActive = CyFalse;
 
-    /* Flush the endpoint memory */
-    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER);
-    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER);
+    /* Flush EPs */
+    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER_1);
+    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER_2);
+    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_1);
+    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_2);
 
-    /* Destroy the channel */
-    CyU3PDmaChannelDestroy (&glChHandleSlFifoUtoP);
-    CyU3PDmaChannelDestroy (&glChHandleSlFifoPtoU);
+    /* Destroy DMA channels */
+    CyU3PDmaChannelDestroy(&glChUtoP1);
+    CyU3PDmaChannelDestroy(&glChUtoP2);
+    CyU3PDmaChannelDestroy(&glChPtoU1);
+    CyU3PDmaChannelDestroy(&glChPtoU2);
 
-    /* Disable endpoints. */
-    CyU3PMemSet ((uint8_t *)&epCfg, 0, sizeof (epCfg));
+    /* Disable EPs */
+    CyU3PMemSet((uint8_t*)&epCfg, 0, sizeof(epCfg));
     epCfg.enable = CyFalse;
 
-    /* Producer endpoint configuration. */
-    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_PRODUCER, &epCfg);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PSetEpConfig failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler (apiRetStatus);
-    }
-
-    /* Consumer endpoint configuration. */
-    apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_CONSUMER, &epCfg);
-    if (apiRetStatus != CY_U3P_SUCCESS)
-    {
-        CyU3PDebugPrint (4, "CyU3PSetEpConfig failed, Error code = %d\n", apiRetStatus);
-        CyFxAppErrorHandler (apiRetStatus);
-    }
+    r = CyU3PSetEpConfig(CY_FX_EP_PRODUCER_1, &epCfg);
+    r = CyU3PSetEpConfig(CY_FX_EP_PRODUCER_2, &epCfg);
+    r = CyU3PSetEpConfig(CY_FX_EP_CONSUMER_1, &epCfg);
+    r = CyU3PSetEpConfig(CY_FX_EP_CONSUMER_2, &epCfg);
+    (void)r;
 }
 
 /* Callback to handle the USB setup requests. */
@@ -413,39 +392,55 @@ CyFxSlFifoApplnUSBSetupCB (
         if ((bTarget == CY_U3P_USB_TARGET_ENDPT) && (bRequest == CY_U3P_USB_SC_CLEAR_FEATURE)
                 && (wValue == CY_U3P_USBX_FS_EP_HALT))
         {
-            if (glIsApplnActive)
-            {
-                if (wIndex == CY_FX_EP_PRODUCER)
-                {
-                    CyU3PUsbSetEpNak (CY_FX_EP_PRODUCER, CyTrue);
-                    CyU3PBusyWait (125);
+if (glIsApplnActive)
+{
+    switch (wIndex)
+    {
+    case CY_FX_EP_PRODUCER_1: /* 0x01 */
+        CyU3PUsbSetEpNak(CY_FX_EP_PRODUCER_1, CyTrue); CyU3PBusyWait(125);
+        CyU3PDmaChannelReset (&glChUtoP1);
+        CyU3PUsbFlushEp     (CY_FX_EP_PRODUCER_1);
+        CyU3PUsbResetEp     (CY_FX_EP_PRODUCER_1);
+        CyU3PDmaChannelSetXfer(&glChUtoP1, CY_FX_SLFIFO_DMA_TX_SIZE);
+        CyU3PUsbSetEpNak(CY_FX_EP_PRODUCER_1, CyFalse);
+        break;
 
-                    CyU3PDmaChannelReset (&glChHandleSlFifoUtoP);
-                    CyU3PUsbFlushEp(CY_FX_EP_PRODUCER);
-                    CyU3PUsbResetEp (CY_FX_EP_PRODUCER);
-                    CyU3PDmaChannelSetXfer (&glChHandleSlFifoUtoP, CY_FX_SLFIFO_DMA_TX_SIZE);
+    case CY_FX_EP_PRODUCER_2: /* 0x02 */
+        CyU3PUsbSetEpNak(CY_FX_EP_PRODUCER_2, CyTrue); CyU3PBusyWait(125);
+        CyU3PDmaChannelReset (&glChUtoP2);
+        CyU3PUsbFlushEp     (CY_FX_EP_PRODUCER_2);
+        CyU3PUsbResetEp     (CY_FX_EP_PRODUCER_2);
+        CyU3PDmaChannelSetXfer(&glChUtoP2, CY_FX_SLFIFO_DMA_TX_SIZE);
+        CyU3PUsbSetEpNak(CY_FX_EP_PRODUCER_2, CyFalse);
+        break;
 
-                    CyU3PUsbSetEpNak (CY_FX_EP_PRODUCER, CyFalse);
-                }
+    case CY_FX_EP_CONSUMER_1: /* 0x81 */
+        CyU3PUsbSetEpNak(CY_FX_EP_CONSUMER_1, CyTrue); CyU3PBusyWait(125);
+        CyU3PDmaChannelReset (&glChPtoU1);
+        CyU3PUsbFlushEp     (CY_FX_EP_CONSUMER_1);
+        CyU3PUsbResetEp     (CY_FX_EP_CONSUMER_1);
+        CyU3PDmaChannelSetXfer(&glChPtoU1, CY_FX_SLFIFO_DMA_RX_SIZE);
+        CyU3PUsbSetEpNak(CY_FX_EP_CONSUMER_1, CyFalse);
+        break;
 
-                if (wIndex == CY_FX_EP_CONSUMER)
-                {
-                    CyU3PUsbSetEpNak (CY_FX_EP_PRODUCER, CyTrue);
-                    CyU3PBusyWait (125);
+    case CY_FX_EP_CONSUMER_2: /* 0x82 */
+        CyU3PUsbSetEpNak(CY_FX_EP_CONSUMER_2, CyTrue); CyU3PBusyWait(125);
+        CyU3PDmaChannelReset (&glChPtoU2);
+        CyU3PUsbFlushEp     (CY_FX_EP_CONSUMER_2);
+        CyU3PUsbResetEp     (CY_FX_EP_CONSUMER_2);
+        CyU3PDmaChannelSetXfer(&glChPtoU2, CY_FX_SLFIFO_DMA_RX_SIZE);
+        CyU3PUsbSetEpNak(CY_FX_EP_CONSUMER_2, CyFalse);
+        break;
 
-                    CyU3PDmaChannelReset (&glChHandleSlFifoPtoU);
-                    CyU3PUsbFlushEp(CY_FX_EP_CONSUMER);
-                    CyU3PUsbResetEp (CY_FX_EP_CONSUMER);
-                    CyU3PDmaChannelSetXfer (&glChHandleSlFifoPtoU, CY_FX_SLFIFO_DMA_RX_SIZE);
+    default:
+        break;
+    }
 
-                    CyU3PUsbSetEpNak (CY_FX_EP_PRODUCER, CyFalse);
-                }
+    CyU3PUsbStall (wIndex, CyFalse, CyTrue);
+    CyU3PUsbAckSetup ();
+    isHandled = CyTrue;
+}
 
-                CyU3PUsbStall (wIndex, CyFalse, CyTrue);
-
-                CyU3PUsbAckSetup ();
-                isHandled = CyTrue;
-            }
         }
     }
 
@@ -534,13 +529,20 @@ CyFxSlFifoApplnInit (void)
         CyFxAppErrorHandler(apiRetStatus);
     }
 
-#if (CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT == 1)	
-    CyU3PGpifSocketConfigure (0,CY_U3P_PIB_SOCKET_0,6,CyFalse,1);
-    CyU3PGpifSocketConfigure (3,CY_U3P_PIB_SOCKET_3,6,CyFalse,1);
+#if (CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT == 1)
+    /* 32-bit GPIF: watermark=6 (как у тебя), byteAddressable=CyFalse, endianness=1 */
+    CyU3PGpifSocketConfigure(0, CY_U3P_PIB_SOCKET_0, 6, CyFalse, 1); /* PtoU1 source */
+    CyU3PGpifSocketConfigure(1, CY_U3P_PIB_SOCKET_1, 6, CyFalse, 1); /* PtoU2 source */
+    CyU3PGpifSocketConfigure(2, CY_U3P_PIB_SOCKET_2, 6, CyFalse, 1); /* UtoP1 sink   */
+    CyU3PGpifSocketConfigure(3, CY_U3P_PIB_SOCKET_3, 6, CyFalse, 1); /* UtoP2 sink   */
 #else
-	CyU3PGpifSocketConfigure (0,CY_U3P_PIB_SOCKET_0,3,CyFalse,1);
-    CyU3PGpifSocketConfigure (3,CY_U3P_PIB_SOCKET_3,3,CyFalse,1);
+    /* 16-bit GPIF: watermark=3 */
+    CyU3PGpifSocketConfigure(0, CY_U3P_PIB_SOCKET_0, 3, CyFalse, 1);
+    CyU3PGpifSocketConfigure(1, CY_U3P_PIB_SOCKET_1, 3, CyFalse, 1);
+    CyU3PGpifSocketConfigure(2, CY_U3P_PIB_SOCKET_2, 3, CyFalse, 1);
+    CyU3PGpifSocketConfigure(3, CY_U3P_PIB_SOCKET_3, 3, CyFalse, 1);
 #endif
+
 	
     /* Start the state machine. */
     apiRetStatus = CyU3PGpifSMStart (RESET, ALPHA_RESET);
