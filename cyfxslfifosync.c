@@ -36,7 +36,7 @@
    and one for U to P data transfer.
 
    The U to P DMA channel connects the USB producer (OUT) endpoint to the consumer p-port
-   socket. And the P to U DMA channel connects the producer p-port socket to the USB 
+   socket. And the P to U DMA channel connects the producer p-port socket to the USB
    consumer (IN) endpoint.
 
    Upon every reception of data in the DMA buffer from the host or from the p-port, the
@@ -160,7 +160,7 @@ CyFxSlFifoUtoPDmaCallback (
 
     if (type == CY_U3P_DMA_CB_PROD_EVENT)
     {
-        /* This is a produce event notification to the CPU. This notification is 
+        /* This is a produce event notification to the CPU. This notification is
          * received upon reception of every buffer. The buffer will not be sent
          * out unless it is explicitly committed. The call shall fail if there
          * is a bus reset / usb disconnect or if there is any application error. */
@@ -187,7 +187,7 @@ CyFxSlFifoPtoUDmaCallback (
 
     if (type == CY_U3P_DMA_CB_PROD_EVENT)
     {
-        /* This is a produce event notification to the CPU. This notification is 
+        /* This is a produce event notification to the CPU. This notification is
          * received upon reception of every buffer. The buffer will not be sent
          * out unless it is explicitly committed. The call shall fail if there
          * is a bus reset / usb disconnect or if there is any application error. */
@@ -241,7 +241,7 @@ void CyFxSlFifoApplnStart (void)
     apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_PRODUCER_2, &epCfg);
     if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x02 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* IN endpoints: С‚РѕС‚ Р¶Рµ epCfg */
+    /* IN endpoints: тот же epCfg */
     apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_CONSUMER_1, &epCfg); /* 0x81 */
     if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x81 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
@@ -259,7 +259,7 @@ void CyFxSlFifoApplnStart (void)
     dmaCfg.size           = CY_FX_SLFIFO_DMA_BUF_SIZE * size;
     dmaCfg.count          = CY_FX_SLFIFO_DMA_BUF_COUNT;
     dmaCfg.dmaMode        = CY_U3P_DMA_MODE_BYTE;
-    dmaCfg.notification   = CY_U3P_DMA_CB_PROD_EVENT;   /* РѕСЃС‚Р°РІР»СЏРµРј С‚РІРѕРё РєРѕР»Р»Р±РµРєРё */
+    dmaCfg.notification   = CY_U3P_DMA_CB_PROD_EVENT;   /* оставляем твои коллбеки */
     dmaCfg.prodHeader     = 0;
     dmaCfg.prodFooter     = 0;
     dmaCfg.consHeader     = 0;
@@ -530,7 +530,7 @@ CyFxSlFifoApplnInit (void)
     }
 
 #if (CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT == 1)
-    /* 32-bit GPIF: watermark=6 (РєР°Рє Сѓ С‚РµР±СЏ), byteAddressable=CyFalse, endianness=1 */
+    /* 32-bit GPIF: watermark=6 (как у тебя), byteAddressable=CyFalse, endianness=1 */
     CyU3PGpifSocketConfigure(0, CY_U3P_PIB_SOCKET_0, 6, CyFalse, 1); /* PtoU1 source */
     CyU3PGpifSocketConfigure(1, CY_U3P_PIB_SOCKET_1, 6, CyFalse, 1); /* PtoU2 source */
     CyU3PGpifSocketConfigure(2, CY_U3P_PIB_SOCKET_2, 6, CyFalse, 1); /* UtoP1 sink   */
@@ -543,7 +543,7 @@ CyFxSlFifoApplnInit (void)
     CyU3PGpifSocketConfigure(3, CY_U3P_PIB_SOCKET_3, 3, CyFalse, 1);
 #endif
 
-	
+
     /* Start the state machine. */
     apiRetStatus = CyU3PGpifSMStart (RESET, ALPHA_RESET);
     if (apiRetStatus != CY_U3P_SUCCESS)
@@ -551,7 +551,7 @@ CyFxSlFifoApplnInit (void)
         CyU3PDebugPrint (4, "CyU3PGpifSMStart failed, Error Code = %d\n",apiRetStatus);
         CyFxAppErrorHandler(apiRetStatus);
     }
-	
+
 	/* Init the GPIO module */
 	gpioClock.fastClkDiv = 2;
 	gpioClock.slowClkDiv = 0;
@@ -598,7 +598,7 @@ CyFxSlFifoApplnInit (void)
     CyU3PUsbRegisterEventCallback(CyFxSlFifoApplnUSBEventCB);
 
     /* Register a callback to handle LPM requests from the USB 3.0 host. */
-    CyU3PUsbRegisterLPMRequestCallback(CyFxApplnLPMRqtCB);    
+    CyU3PUsbRegisterLPMRequestCallback(CyFxApplnLPMRqtCB);
 
     /* Set the USB Enumeration descriptors */
 
@@ -781,7 +781,7 @@ main (void)
 
     /* Initialize the caches. Enable instruction cache and keep data cache disabled.
      * The data cache is useful only when there is a large amount of CPU based memory
-     * accesses.When used in simple cases, it can decrease performance due to large 
+     * accesses.When used in simple cases, it can decrease performance due to large
      * number of cache flushes and cleans and also it adds to the complexity of the code
      */
     status = CyU3PDeviceCacheControl (CyTrue, CyTrue, CyFalse);
@@ -790,7 +790,7 @@ main (void)
         goto handle_fatal_error;
     }
 
-    /* Configure the IO matrix for the device. On the FX3 DVK board, the COM port 
+    /* Configure the IO matrix for the device. On the FX3 DVK board, the COM port
      * is connected to the IO(53:56). This means that either DQ32 mode should be
      * selected or lppMode should be set to UART_ONLY. Here we are choosing
      * UART_ONLY configuration for 16 bit slave FIFO configuration and setting

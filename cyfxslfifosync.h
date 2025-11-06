@@ -33,9 +33,9 @@
 /* Set CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT = 0 for 16 bit GPIF data bus.
  * Set CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT = 1 for 32 bit GPIF data bus.
  */
-#define CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT (1)   
-#define CY_FX_SLFIFO_BURST_LEN                 (16)  
-#define CY_FX_SLFIFO_DMA_BUF_SIZE              (48)  
+#define CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT (1)
+#define CY_FX_SLFIFO_BURST_LEN                 (16)
+#define CY_FX_SLFIFO_DMA_BUF_SIZE              (8)
 
 #define CY_FX_SLFIFO_DMA_BUF_COUNT      (2)                       /* Slave FIFO channel buffer count */
 #define CY_FX_SLFIFO_DMA_TX_SIZE        (0)	                  /* DMA transfer size is set to infinite */
@@ -60,7 +60,6 @@
 #define CY_FX_EP_CONSUMER_1             0x81    /* IN  #1 */
 #define CY_FX_EP_CONSUMER_2             0x82    /* IN  #2 */
 
-/* Back-compat aliases (если где-то ещё используются старые имена): */
 #define CY_FX_EP_PRODUCER               CY_FX_EP_PRODUCER_1
 #define CY_FX_EP_CONSUMER               CY_FX_EP_CONSUMER_1
 
@@ -74,17 +73,10 @@
 #define CY_FX_CONSUMER_USB_SOCKET     CY_FX_CONSUMER_USB_SOCKET_1
 
 /* Used with FX3 Silicon. */
-/* ---- GPIF (PIB) sockets / threads 0..3 ----
-   Карта под A1:A0 = 00..11:
-     Thread0 (PIB0) -> IN #1  (ПЛИС->ПК)  → EP 0x81
-     Thread1 (PIB1) -> IN #2  (ПЛИС->ПК)  → EP 0x82
-     Thread2 (PIB2) <- OUT #1 (ПК->ПЛИС)  ← EP 0x01
-     Thread3 (PIB3) <- OUT #2 (ПК->ПЛИС)  ← EP 0x02
-*/
-#define CY_FX_PIB_PRODUCER_SOCKET_0   CY_U3P_PIB_SOCKET_0   /* источник DMA в P2U#1 */
-#define CY_FX_PIB_PRODUCER_SOCKET_1   CY_U3P_PIB_SOCKET_1   /* источник DMA в P2U#2 */
-#define CY_FX_PIB_CONSUMER_SOCKET_2   CY_U3P_PIB_SOCKET_2   /* приёмник DMA в U2P#1 */
-#define CY_FX_PIB_CONSUMER_SOCKET_3   CY_U3P_PIB_SOCKET_3   /* приёмник DMA в U2P#2 */
+#define CY_FX_PIB_PRODUCER_SOCKET_0   CY_U3P_PIB_SOCKET_0   /* �������� DMA � P2U#1 */
+#define CY_FX_PIB_PRODUCER_SOCKET_1   CY_U3P_PIB_SOCKET_1   /* �������� DMA � P2U#2 */
+#define CY_FX_PIB_CONSUMER_SOCKET_2   CY_U3P_PIB_SOCKET_2   /* ������� DMA � U2P#1 */
+#define CY_FX_PIB_CONSUMER_SOCKET_3   CY_U3P_PIB_SOCKET_3   /* ������� DMA � U2P#2 */
 
 /* Back-compat aliases: */
 #define CY_FX_PRODUCER_PPORT_SOCKET   CY_FX_PIB_PRODUCER_SOCKET_0

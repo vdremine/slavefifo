@@ -123,7 +123,7 @@ const uint8_t CyFxUSBSSConfigDscr[] __attribute__ ((aligned (32))) =
     0x01,                           /* bConfigurationValue */
     0x00,                           /* iConfiguration */
     0x80,                           /* bmAttributes (bus powered) */
-    0x32,                           /* bMaxPower (100mA units for SS BOS says 8mA units, РЅРѕ Cypress РїСЂРёРјРµСЂ РѕРє) */
+    0x32,                           /* bMaxPower (100mA units for SS BOS says 8mA units, но Cypress пример ок) */
 
     /* Interface descriptor */
     0x09,                           /* bLength */
@@ -168,7 +168,7 @@ const uint8_t CyFxUSBHSConfigDscr[] __attribute__ ((aligned (32))) =
     0x01,                           /* bConfigurationValue */
     0x00,                           /* iConfiguration */
     0x80,                           /* bmAttributes (bus powered) */
-    0x32,                           /* bMaxPower (100mA for HS/FS units=2mA; РїСЂРёРјРµСЂ Cypress РѕРє) */
+    0x32,                           /* bMaxPower (100mA for HS/FS units=2mA; пример Cypress ок) */
 
     /* Interface descriptor */
     0x09,                           /* bLength */
