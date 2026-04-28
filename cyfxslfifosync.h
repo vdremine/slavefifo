@@ -1,26 +1,4 @@
-/*
- ## Cypress USB 3.0 Platform header file (cyfxslfifosync.h)
- ## ===========================
- ##
- ##  Copyright Cypress Semiconductor Corporation, 2010-2023,
- ##  All Rights Reserved
- ##  UNPUBLISHED, LICENSED SOFTWARE.
- ##
- ##  CONFIDENTIAL AND PROPRIETARY INFORMATION
- ##  WHICH IS THE PROPERTY OF CYPRESS.
- ##
- ##  Use of this file is governed
- ##  by the license agreement included in the file
- ##
- ##     <install>/license/license.txt
- ##
- ##  where <install> is the Cypress software
- ##  installation root directory path.
- ##
- ## ===========================
-*/
-
-/* This file contains the constants and definitions used by the Slave FIFO application example */
+/* FX3 synchronous Slave FIFO firmware configuration. */
 
 #ifndef _INCLUDED_CYFXSLFIFOASYNC_H_
 #define _INCLUDED_CYFXSLFIFOASYNC_H_
@@ -29,32 +7,24 @@
 #include "cyu3types.h"
 #include "cyu3usbconst.h"
 
-/* 16/32 bit GPIF Configuration select */
-/* Set CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT = 0 for 16 bit GPIF data bus.
- * Set CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT = 1 for 32 bit GPIF data bus.
- */
+/* GPIF bus width selection: 0 = 16-bit, 1 = 32-bit. */
 #define CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT (1)
 #define CY_FX_SLFIFO_BURST_LEN                 (16)
 #define CY_FX_SLFIFO_DMA_BUF_SIZE              (8)
 
-#define CY_FX_SLFIFO_DMA_BUF_COUNT      (2)                       /* Slave FIFO channel buffer count */
-#define CY_FX_SLFIFO_DMA_TX_SIZE        (0)	                  /* DMA transfer size is set to infinite */
-#define CY_FX_SLFIFO_DMA_RX_SIZE        (0)	                  /* DMA transfer size is set to infinite */
-#define CY_FX_SLFIFO_THREAD_STACK       (0x0400)                  /* Slave FIFO application thread stack size */
-#define CY_FX_SLFIFO_THREAD_PRIORITY    (8)                       /* Slave FIFO application thread priority */
+#define CY_FX_SLFIFO_DMA_BUF_COUNT      (2)
+#define CY_FX_SLFIFO_DMA_TX_SIZE        (0)
+#define CY_FX_SLFIFO_DMA_RX_SIZE        (0)
+#define CY_FX_SLFIFO_THREAD_STACK       (0x0400)
+#define CY_FX_SLFIFO_THREAD_PRIORITY    (8)
 
-/* Endpoint and socket definitions for the Slave FIFO application */
+/* Firmware topology:
+ * - 2 USB OUT endpoints feed external logic through PIB sockets 2 and 3.
+ * - 2 USB IN endpoints read external logic through PIB sockets 0 and 1.
+ * - The resulting four data paths are U2P1, U2P2, P2U1 and P2U2.
+ */
 
-/* To change the Producer and Consumer EP enter the appropriate EP numbers for the #defines.
- * In the case of IN endpoints enter EP number along with the direction bit.
- * For eg. EP 6 IN endpoint is 0x86
- *     and EP 6 OUT endpoint is 0x06.
- * To change sockets mention the appropriate socket number in the #defines. */
-
-/* Note: For USB 2.0 the endpoints and corresponding sockets are one-to-one mapped
-         i.e. EP 1 is mapped to UIB socket 1 and EP 2 to socket 2 so on */
-
-/* ---- 4 bulk endpoints: 2 OUT + 2 IN ---- */
+/* 4 bulk endpoints: 2 OUT + 2 IN. */
 #define CY_FX_EP_PRODUCER_1             0x01    /* OUT #1 */
 #define CY_FX_EP_PRODUCER_2             0x02    /* OUT #2 */
 #define CY_FX_EP_CONSUMER_1             0x81    /* IN  #1 */
@@ -63,26 +33,26 @@
 #define CY_FX_EP_PRODUCER               CY_FX_EP_PRODUCER_1
 #define CY_FX_EP_CONSUMER               CY_FX_EP_CONSUMER_1
 
-#define CY_FX_PRODUCER_USB_SOCKET_1  CY_U3P_UIB_SOCKET_PROD_1  /* EP 0x01 */
-#define CY_FX_PRODUCER_USB_SOCKET_2  CY_U3P_UIB_SOCKET_PROD_2  /* EP 0x02 */
-#define CY_FX_CONSUMER_USB_SOCKET_1  CY_U3P_UIB_SOCKET_CONS_1  /* EP 0x81 */
-#define CY_FX_CONSUMER_USB_SOCKET_2  CY_U3P_UIB_SOCKET_CONS_2  /* EP 0x82 */
+#define CY_FX_PRODUCER_USB_SOCKET_1     CY_U3P_UIB_SOCKET_PROD_1  /* EP 0x01 */
+#define CY_FX_PRODUCER_USB_SOCKET_2     CY_U3P_UIB_SOCKET_PROD_2  /* EP 0x02 */
+#define CY_FX_CONSUMER_USB_SOCKET_1     CY_U3P_UIB_SOCKET_CONS_1  /* EP 0x81 */
+#define CY_FX_CONSUMER_USB_SOCKET_2     CY_U3P_UIB_SOCKET_CONS_2  /* EP 0x82 */
 
-/* Back-compat aliases: */
-#define CY_FX_PRODUCER_USB_SOCKET     CY_FX_PRODUCER_USB_SOCKET_1
-#define CY_FX_CONSUMER_USB_SOCKET     CY_FX_CONSUMER_USB_SOCKET_1
+/* Backward-compatible aliases used by older single-channel code. */
+#define CY_FX_PRODUCER_USB_SOCKET       CY_FX_PRODUCER_USB_SOCKET_1
+#define CY_FX_CONSUMER_USB_SOCKET       CY_FX_CONSUMER_USB_SOCKET_1
 
-/* Used with FX3 Silicon. */
-#define CY_FX_PIB_PRODUCER_SOCKET_0   CY_U3P_PIB_SOCKET_0   /* источник DMA в P2U#1 */
-#define CY_FX_PIB_PRODUCER_SOCKET_1   CY_U3P_PIB_SOCKET_1   /* источник DMA в P2U#2 */
-#define CY_FX_PIB_CONSUMER_SOCKET_2   CY_U3P_PIB_SOCKET_2   /* приёмник DMA в U2P#1 */
-#define CY_FX_PIB_CONSUMER_SOCKET_3   CY_U3P_PIB_SOCKET_3   /* приёмник DMA в U2P#2 */
+/* PIB socket map for the four active DMA paths. */
+#define CY_FX_PIB_PRODUCER_SOCKET_0     CY_U3P_PIB_SOCKET_0       /* P2U1 source */
+#define CY_FX_PIB_PRODUCER_SOCKET_1     CY_U3P_PIB_SOCKET_1       /* P2U2 source */
+#define CY_FX_PIB_CONSUMER_SOCKET_2     CY_U3P_PIB_SOCKET_2       /* U2P1 sink   */
+#define CY_FX_PIB_CONSUMER_SOCKET_3     CY_U3P_PIB_SOCKET_3       /* U2P2 sink   */
 
-/* Back-compat aliases: */
-#define CY_FX_PRODUCER_PPORT_SOCKET   CY_FX_PIB_PRODUCER_SOCKET_0
-#define CY_FX_CONSUMER_PPORT_SOCKET   CY_FX_PIB_CONSUMER_SOCKET_3
+/* Backward-compatible aliases used by older single-channel code. */
+#define CY_FX_PRODUCER_PPORT_SOCKET     CY_FX_PIB_PRODUCER_SOCKET_0
+#define CY_FX_CONSUMER_PPORT_SOCKET     CY_FX_PIB_CONSUMER_SOCKET_3
 
-/* Extern definitions for the USB Descriptors */
+/* USB descriptor declarations. */
 extern const uint8_t CyFxUSB20DeviceDscr[];
 extern const uint8_t CyFxUSB30DeviceDscr[];
 extern const uint8_t CyFxUSBDeviceQualDscr[];
@@ -97,5 +67,3 @@ extern const uint8_t CyFxUSBProductDscr[];
 #include "cyu3externcend.h"
 
 #endif /* _INCLUDED_CYFXSLFIFOASYNC_H_ */
-
-/*[]*/

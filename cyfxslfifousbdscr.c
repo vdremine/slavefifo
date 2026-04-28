@@ -1,35 +1,6 @@
-/*
- ## Cypress USB 3.0 Platform header file (cyfxslfifousbdscr.c)
- ## ===========================
- ##
- ##  Copyright Cypress Semiconductor Corporation, 2010-2023,
- ##  All Rights Reserved
- ##  UNPUBLISHED, LICENSED SOFTWARE.
- ##
- ##  CONFIDENTIAL AND PROPRIETARY INFORMATION
- ##  WHICH IS THE PROPERTY OF CYPRESS.
- ##
- ##  Use of this file is governed
- ##  by the license agreement included in the file
- ##
- ##     <install>/license/license.txt
- ##
- ##  where <install> is the Cypress software
- ##  installation root directory path.
- ##
- ## ===========================
-*/
-
-/* This file contains the USB enumeration descriptors for the slave FIFO application example.
- * The descriptor arrays must be 32 byte aligned and multiple of 32 bytes if the D-cache is
- * turned on. If the linker used is not capable of supporting the aligned feature for this,
- * either the descriptors must be placed in a different section and the section should be 
- * 32 byte aligned and 32 byte multiple; or dynamically allocated buffer allocated using
- * CyU3PDmaBufferAlloc must be used, and the descriptor must be loaded into it. The example
- * assumes that the aligned attribute for 32 bytes is supported by the linker. Do not add
- * any other variables to this file other than USB descriptors. This is not the only
- * pre-requisite to enabling the D-cache. Refer to the documentation for
- * CyU3PDeviceCacheControl for more information.
+/* USB descriptors for the 4-endpoint Slave FIFO firmware.
+ * Keep descriptor arrays 32-byte aligned because FX3 may access them through
+ * cache-sensitive DMA paths.
  */
 
 #include "cyfxslfifosync.h"
@@ -112,7 +83,7 @@ const uint8_t CyFxUSBDeviceQualDscr[] __attribute__ ((aligned (32))) =
     0x00                            /* Reserved */
 };
 
-/* Standard super speed configuration descriptor (4 EP: 0x01,0x02 OUT; 0x81,0x82 IN) */
+/* SuperSpeed configuration descriptor for 2 OUT + 2 IN bulk endpoints. */
 const uint8_t CyFxUSBSSConfigDscr[] __attribute__ ((aligned (32))) =
 {
     /* Configuration descriptor */
@@ -123,7 +94,7 @@ const uint8_t CyFxUSBSSConfigDscr[] __attribute__ ((aligned (32))) =
     0x01,                           /* bConfigurationValue */
     0x00,                           /* iConfiguration */
     0x80,                           /* bmAttributes (bus powered) */
-    0x32,                           /* bMaxPower (100mA units for SS BOS says 8mA units, но Cypress пример ок) */
+    0x32,                           /* bMaxPower: 100 mA */
 
     /* Interface descriptor */
     0x09,                           /* bLength */
@@ -157,7 +128,7 @@ const uint8_t CyFxUSBSSConfigDscr[] __attribute__ ((aligned (32))) =
     0x06, CY_U3P_SS_EP_COMPN_DESCR, (uint8_t)(CY_FX_SLFIFO_BURST_LEN-1), 0x00, 0x00,0x00
 };
 
-/* Standard high speed configuration descriptor (4 EP) */
+/* High-speed configuration descriptor for the same 4-endpoint topology. */
 const uint8_t CyFxUSBHSConfigDscr[] __attribute__ ((aligned (32))) =
 {
     /* Configuration descriptor */
@@ -168,7 +139,7 @@ const uint8_t CyFxUSBHSConfigDscr[] __attribute__ ((aligned (32))) =
     0x01,                           /* bConfigurationValue */
     0x00,                           /* iConfiguration */
     0x80,                           /* bmAttributes (bus powered) */
-    0x32,                           /* bMaxPower (100mA for HS/FS units=2mA; пример Cypress ок) */
+    0x32,                           /* bMaxPower: 100 mA */
 
     /* Interface descriptor */
     0x09,                           /* bLength */
@@ -194,7 +165,7 @@ const uint8_t CyFxUSBHSConfigDscr[] __attribute__ ((aligned (32))) =
     0x07, CY_U3P_USB_ENDPNT_DESCR, CY_FX_EP_CONSUMER_2, CY_U3P_USB_EP_BULK, 0x00,0x02, 0x00
 };
 
-/* Standard full speed configuration descriptor (4 EP) */
+/* Full-speed configuration descriptor for the same 4-endpoint topology. */
 const uint8_t CyFxUSBFSConfigDscr[] __attribute__ ((aligned (32))) =
 {
     /* Configuration descriptor */
@@ -268,5 +239,5 @@ const uint8_t CyFxUSBProductDscr[] __attribute__ ((aligned (32))) =
  * This will lead to variables sharing the same cache line. */
 const uint8_t CyFxUsbDscrAlignBuffer[32] __attribute__ ((aligned (32)));
 
-/* [ ] */
+
 

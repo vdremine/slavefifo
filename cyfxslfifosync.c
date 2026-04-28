@@ -1,56 +1,12 @@
-/*
- ## Cypress USB 3.0 Platform source file (cyfxslfifosync.c)
- ## ===========================
- ##
- ##  Copyright Cypress Semiconductor Corporation, 2010-2023,
- ##  All Rights Reserved
- ##  UNPUBLISHED, LICENSED SOFTWARE.
- ##
- ##  CONFIDENTIAL AND PROPRIETARY INFORMATION
- ##  WHICH IS THE PROPERTY OF CYPRESS.
- ##
- ##  Use of this file is governed
- ##  by the license agreement included in the file
- ##
- ##     <install>/license/license.txt
- ##
- ##  where <install> is the Cypress software
- ##  installation root directory path.
- ##
- ## ===========================
-*/
-
-/* This file illustrates the Slave FIFO Synchronous mode example */
-
-/*
-   This example comprises of two USB bulk endpoints. A bulk OUT endpoint acts as the
-   producer of data from the host. A bulk IN endpoint acts as the consumer of data to
-   the host. Appropriate vendor class USB enumeration descriptors with these two bulk
-   endpoints are implemented.
-
-   The GPIF configuration data for the Synchronous Slave FIFO operation is loaded onto
-   the appropriate GPIF registers. The p-port data transfers are done via the producer
-   p-port socket and the consumer p-port socket.
-
-   This example implements two DMA Channels in MANUAL mode one for P to U data transfer
-   and one for U to P data transfer.
-
-   The U to P DMA channel connects the USB producer (OUT) endpoint to the consumer p-port
-   socket. And the P to U DMA channel connects the producer p-port socket to the USB
-   consumer (IN) endpoint.
-
-   Upon every reception of data in the DMA buffer from the host or from the p-port, the
-   CPU is signalled using DMA callbacks. There are two DMA callback functions implemented
-   each for U to P and P to U data paths. The CPU then commits the DMA buffer received so
-   that the data is transferred to the consumer.
-
-   The DMA buffer size for each channel is defined based on the USB speed. 64 for full
-   speed, 512 for high speed and 1024 for super speed. CY_FX_SLFIFO_DMA_BUF_COUNT in the
-   header file defines the number of DMA buffers per channel.
-
-   The constant CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT in the header file is used to
-   select 16bit or 32bit GPIF data bus configuration.
+/* FX3 firmware for a 4-channel synchronous Slave FIFO design.
+ *
+ * USB side:
+ *   0x01 OUT -> PIB socket 2
+ *   0x02 OUT -> PIB socket 3
+ *   0x81 IN  <- PIB socket 0
+ *   0x82 IN  <- PIB socket 1
  */
+
 
 #include "cyu3system.h"
 #include "cyu3os.h"
@@ -65,44 +21,34 @@
 #include "pib_regs.h"
 #include <cyu3gpio.h>
 
-/* This file should be included only once as it contains
- * structure definitions. Including it in multiple places
- * can result in linker error. */
+/* Generated GPIF configuration; keep this include unique within the firmware. */
 #include "cyfxgpif_syncsf.h"
 
-CyU3PThread slFifoAppThread;	        /* Slave FIFO application thread structure */
-/* DMA Channel handles */
-CyU3PDmaChannel glChUtoP1;   /* USB OUT  0x01 -> PIB SOCKET_2 */
-CyU3PDmaChannel glChUtoP2;   /* USB OUT  0x02 -> PIB SOCKET_3 */
-CyU3PDmaChannel glChPtoU1;   /* PIB 0 -> USB IN  0x81 */
-CyU3PDmaChannel glChPtoU2;   /* PIB 1 -> USB IN  0x82 */
+CyU3PThread slFifoAppThread;
 
+/* Four independent DMA paths implement the practical 4-FIFO design. */
+CyU3PDmaChannel glChUtoP1;   /* USB OUT 0x01 -> PIB socket 2 */
+CyU3PDmaChannel glChUtoP2;   /* USB OUT 0x02 -> PIB socket 3 */
+CyU3PDmaChannel glChPtoU1;   /* PIB socket 0 -> USB IN 0x81 */
+CyU3PDmaChannel glChPtoU2;   /* PIB socket 1 -> USB IN 0x82 */
 
-uint32_t glDMARxCount = 0;               /* Counter to track the number of buffers received from USB. */
-uint32_t glDMATxCount = 0;               /* Counter to track the number of buffers sent to USB. */
-CyBool_t glIsApplnActive = CyFalse;      /* Whether the loopback application is active or not. */
+uint32_t glDMARxCount = 0;
+uint32_t glDMATxCount = 0;
+CyBool_t glIsApplnActive = CyFalse;
 
-/* Application Error Handler */
+/* Fatal error handler. */
 void
 CyFxAppErrorHandler (
         CyU3PReturnStatus_t apiRetStatus    /* API return status */
         )
 {
-    /* Application failed with the error code apiRetStatus */
-
-    /* Add custom debug or recovery actions here */
-
-    /* Loop Indefinitely */
     for (;;)
     {
-        /* Thread sleep : 100 ms */
         CyU3PThreadSleep (100);
     }
 }
 
-/* This function initializes the debug module. The debug prints
- * are routed to the UART and can be seen using a UART console
- * running at 115200 baud rate. */
+/* Enable UART debug output at 115200 baud. */
 void
 CyFxSlFifoApplnDebugInit (void)
 {
@@ -113,7 +59,6 @@ CyFxSlFifoApplnDebugInit (void)
     apiRetStatus = CyU3PUartInit();
     if (apiRetStatus != CY_U3P_SUCCESS)
     {
-        /* Error handling */
         CyFxAppErrorHandler(apiRetStatus);
     }
 
@@ -148,7 +93,7 @@ CyFxSlFifoApplnDebugInit (void)
     }
 }
 
-/* DMA callback function to handle the produce events for U to P transfers. */
+/* Commit buffers for USB -> PIB transfers. */
 void
 CyFxSlFifoUtoPDmaCallback (
         CyU3PDmaChannel   *chHandle,
@@ -170,12 +115,11 @@ CyFxSlFifoUtoPDmaCallback (
             CyU3PDebugPrint (4, "CyU3PDmaChannelCommitBuffer failed, Error code = %d\n", status);
         }
 
-        /* Increment the counter. */
         glDMARxCount++;
     }
 }
 
-/* DMA callback function to handle the produce events for P to U transfers. */
+/* Commit buffers for PIB -> USB transfers. */
 void
 CyFxSlFifoPtoUDmaCallback (
         CyU3PDmaChannel   *chHandle,
@@ -197,14 +141,11 @@ CyFxSlFifoPtoUDmaCallback (
             CyU3PDebugPrint (4, "CyU3PDmaChannelCommitBuffer failed, Error code = %d\n", status);
         }
 
-        /* Increment the counter. */
         glDMATxCount++;
     }
 }
 
-/* This function starts the slave FIFO loop application. This is called
- * when a SET_CONF event is received from the USB host. The endpoints
- * are configured and the DMA pipe is setup in this function. */
+/* Configure USB endpoints and start all four DMA channels. */
 void CyFxSlFifoApplnStart (void)
 {
     uint16_t size = 0;
@@ -241,7 +182,7 @@ void CyFxSlFifoApplnStart (void)
     apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_PRODUCER_2, &epCfg);
     if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x02 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* IN endpoints: тот же epCfg */
+    /* Reuse the same endpoint settings for both IN endpoints. */
     apiRetStatus = CyU3PSetEpConfig(CY_FX_EP_CONSUMER_1, &epCfg); /* 0x81 */
     if (apiRetStatus) { CyU3PDebugPrint(4, "SetEp 0x81 fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
@@ -254,12 +195,12 @@ void CyFxSlFifoApplnStart (void)
     CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_1);
     CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_2);
 
-    /* === DMA CONFIG (MANUAL): size=count*pcktSize === */
+    /* Manual DMA channels use endpoint packet size times the configured buffer size. */
     CyU3PMemSet((uint8_t*)&dmaCfg, 0, sizeof(dmaCfg));
     dmaCfg.size           = CY_FX_SLFIFO_DMA_BUF_SIZE * size;
     dmaCfg.count          = CY_FX_SLFIFO_DMA_BUF_COUNT;
     dmaCfg.dmaMode        = CY_U3P_DMA_MODE_BYTE;
-    dmaCfg.notification   = CY_U3P_DMA_CB_PROD_EVENT;   /* оставляем твои коллбеки */
+    dmaCfg.notification   = CY_U3P_DMA_CB_PROD_EVENT;   /* keep per-direction DMA callbacks */
     dmaCfg.prodHeader     = 0;
     dmaCfg.prodFooter     = 0;
     dmaCfg.consHeader     = 0;
@@ -293,7 +234,7 @@ void CyFxSlFifoApplnStart (void)
     apiRetStatus = CyU3PDmaChannelCreate(&glChPtoU2, CY_U3P_DMA_TYPE_MANUAL, &dmaCfg);
     if (apiRetStatus) { CyU3PDebugPrint(4, "DMA P2U2 create fail %d\n", apiRetStatus); CyFxAppErrorHandler(apiRetStatus); }
 
-    /* Start transfers (infinite) */
+    /* Start all transfers in infinite mode. */
     apiRetStatus = CyU3PDmaChannelSetXfer(&glChUtoP1, CY_FX_SLFIFO_DMA_TX_SIZE);
     if (apiRetStatus) { CyFxAppErrorHandler(apiRetStatus); }
     apiRetStatus = CyU3PDmaChannelSetXfer(&glChUtoP2, CY_FX_SLFIFO_DMA_TX_SIZE);
@@ -316,19 +257,19 @@ void CyFxSlFifoApplnStop (void)
 
     glIsApplnActive = CyFalse;
 
-    /* Flush EPs */
+    /* Flush all endpoints before shutting channels down. */
     CyU3PUsbFlushEp(CY_FX_EP_PRODUCER_1);
     CyU3PUsbFlushEp(CY_FX_EP_PRODUCER_2);
     CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_1);
     CyU3PUsbFlushEp(CY_FX_EP_CONSUMER_2);
 
-    /* Destroy DMA channels */
+    /* Tear down all four DMA channels. */
     CyU3PDmaChannelDestroy(&glChUtoP1);
     CyU3PDmaChannelDestroy(&glChUtoP2);
     CyU3PDmaChannelDestroy(&glChPtoU1);
     CyU3PDmaChannelDestroy(&glChPtoU2);
 
-    /* Disable EPs */
+    /* Disable all endpoints. */
     CyU3PMemSet((uint8_t*)&epCfg, 0, sizeof(epCfg));
     epCfg.enable = CyFalse;
 
@@ -339,7 +280,7 @@ void CyFxSlFifoApplnStop (void)
     (void)r;
 }
 
-/* Callback to handle the USB setup requests. */
+/* Handle control requests that still reach the application in fast enumeration mode. */
 CyBool_t
 CyFxSlFifoApplnUSBSetupCB (
         uint32_t setupdat0,
@@ -447,7 +388,7 @@ if (glIsApplnActive)
     return isHandled;
 }
 
-/* This is the callback function to handle the USB events. */
+/* React to USB state changes. */
 void
 CyFxSlFifoApplnUSBEventCB (
     CyU3PUsbEventType_t evtype,
@@ -530,7 +471,7 @@ CyFxSlFifoApplnInit (void)
     }
 
 #if (CY_FX_SLFIFO_GPIF_16_32BIT_CONF_SELECT == 1)
-    /* 32-bit GPIF: watermark=6 (как у тебя), byteAddressable=CyFalse, endianness=1 */
+    /* 32-bit GPIF uses watermark 6 for all four sockets. */
     CyU3PGpifSocketConfigure(0, CY_U3P_PIB_SOCKET_0, 6, CyFalse, 1); /* PtoU1 source */
     CyU3PGpifSocketConfigure(1, CY_U3P_PIB_SOCKET_1, 6, CyFalse, 1); /* PtoU2 source */
     CyU3PGpifSocketConfigure(2, CY_U3P_PIB_SOCKET_2, 6, CyFalse, 1); /* UtoP1 sink   */
@@ -567,7 +508,7 @@ CyFxSlFifoApplnInit (void)
 		CyFxAppErrorHandler(apiRetStatus);
 	}
 
-    /* Configure GPIO 59 as output */
+    /* GPIO 59 exposes a simple activity flag. */
     gpioConfig.outValue = CyTrue;
     gpioConfig.driveLowEn = CyTrue;
     gpioConfig.driveHighEn = CyTrue;
@@ -576,7 +517,6 @@ CyFxSlFifoApplnInit (void)
     apiRetStatus = CyU3PGpioSetSimpleConfig(59, &gpioConfig);
     if (apiRetStatus != CY_U3P_SUCCESS)
     {
-        /* Error handling */
         CyU3PDebugPrint (4, "CyU3PGpioSetSimpleConfig failed, error code = %d\n",apiRetStatus);
         CyFxAppErrorHandler(apiRetStatus);
     }
@@ -600,7 +540,7 @@ CyFxSlFifoApplnInit (void)
     /* Register a callback to handle LPM requests from the USB 3.0 host. */
     CyU3PUsbRegisterLPMRequestCallback(CyFxApplnLPMRqtCB);
 
-    /* Set the USB Enumeration descriptors */
+        /* Register all USB descriptors used by the firmware. */
 
     /* Super speed device descriptor. */
     apiRetStatus = CyU3PUsbSetDesc(CY_U3P_USB_SET_SS_DEVICE_DESCR, 0, (uint8_t *)CyFxUSB30DeviceDscr);
@@ -682,7 +622,7 @@ CyFxSlFifoApplnInit (void)
         CyFxAppErrorHandler(apiRetStatus);
     }
 
-    /* Connect the USB Pins with super speed operation enabled. */
+    /* Connect USB with SuperSpeed capability enabled. */
     apiRetStatus = CyU3PConnectState(CyTrue, CyTrue);
     if (apiRetStatus != CY_U3P_SUCCESS)
     {
@@ -741,12 +681,6 @@ CyFxApplicationDefine (
     /* Check the return code */
     if (retThrdCreate != 0)
     {
-        /* Thread Creation failed with the error code retThrdCreate */
-
-        /* Add custom recovery or debug actions here */
-
-        /* Application cannot continue */
-        /* Loop indefinitely */
         while(1);
     }
 }
